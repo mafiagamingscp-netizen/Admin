@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>HiFami Control Center | الإدارة العليا</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --admin-dark: #0f172a; --accent: #6366f1; --danger: #ef4444; --success: #22c55e; --warning: #f59e0b; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f8fafc; margin: 0; display: flex; direction: rtl; }
+        .sidebar { width: 280px; background: var(--admin-dark); color: white; height: 100vh; position: fixed; padding: 20px; }
+        .main-content { margin-right: 280px; padding: 25px; width: calc(100% - 280px); }
+        .card { background: white; padding: 20px; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 25px; border: 1px solid #e2e8f0; }
+        h2 { color: var(--admin-dark); font-size: 1.1rem; margin-top: 0; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        th { background: #f1f5f9; padding: 12px; text-align: right; }
+        td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+        .chat-monitor { height: 250px; overflow-y: auto; background: #1e293b; color: #cbd5e1; padding: 15px; border-radius: 12px; font-family: monospace; }
+        .chat-line { display: flex; justify-content: space-between; margin-bottom: 8px; border-bottom: 1px solid #334155; padding-bottom: 4px; }
+        input, button { padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; margin: 5px 0; }
+        button { cursor: pointer; color: white; border: none; font-weight: bold; transition: 0.2s; }
+        button:active { transform: scale(0.95); }
+        .btn-blue { background: var(--accent); }
+        .btn-red { background: var(--danger); }
+        .btn-green { background: var(--success); }
+        .btn-orange { background: var(--warning); }
+        .btn-del { background: none; color: #ef4444; border: 1px solid #ef4444; padding: 2px 8px; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h1 style="color: var(--accent);">HiFami Master</h1>
+        <p style="font-size: 12px; opacity: 0.6;">نظام إدارة الرصيد والرقابة</p>
+        <hr style="border: 0.5px solid #334155;">
+        <div style="margin-top: 20px;">
+            <p><i class="fas fa-money-bill-wave"></i> إدارة الأموال</p>
+            <p><i class="fas fa-user-shield"></i> الرقابة الأمنية</p>
+            <p><i class="fas fa-trash-alt"></i> تصفير البيانات</p>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="card">
+            <h2><i class="fas fa-shield-alt"></i> رادار المحادثات (مراقبة وحذف)</h2>
+            <div class="chat-monitor" id="global-chat-monitor">جاري جلب الرسائل...</div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px;">
+            <div class="card">
+                <h2><i class="fas fa-wallet"></i> إدارة رصيد المستخدم</h2>
+                <input type="text" id="target-id" placeholder="أدخل ID المستخدم المختار" style="width: 100%; border: 2px solid var(--accent);">
+                <input type="number" id="gold-amt" placeholder="المبلغ (ذهب)" style="width: 100%;">
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <button class="btn-green" onclick="modifyGold('add')"><i class="fas fa-plus-circle"></i> إضافة رصيد</button>
+                    <button class="btn-red" onclick="modifyGold('sub')"><i class="fas fa-minus-circle"></i> سحب رصيد</button>
+                    <button class="btn-orange" onclick="updateStatus('verified', true)">توثيق الحساب</button>
+                    <button class="btn-blue" onclick="updateStatus('banned', false)">فك الحظر 🔓</button>
+                    <button class="btn-red" style="grid-column: span 2;" onclick="resetUser()">تصفير حساب المستخدم بالكامل ⚠️</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2><i class="fas fa-info-circle"></i> تنبيهات سريعة</h2>
+                <div style="font-size: 14px; line-height: 1.6;">
+                    <p>• <b>إضافة رصيد:</b> لزيادة ذهب المستخدم (هدايا/مكافآت).</p>
+                    <p>• <b>سحب رصيد:</b> لخصم ذهب (غرامات/سحب كاش).</p>
+                    <p>• <b>تصفير الحساب:</b> يحذف الذهب والهدايا ويرجعه للمستوى 1.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2><i class="fas fa-users"></i> مراقبة الحسابات النشطة</h2>
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>الاسم</th><th>الرصيد الحالي</th><th>الحالة</th><th>إجراء</th></tr>
+                </thead>
+                <tbody id="users-table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyD3CGRjpDQUH3BCMIkZwl75q8bV8hPTOXY",
+            authDomain: "happyfamily-fb31f.firebaseapp.com",
+            databaseURL: "https://happyfamily-fb31f-default-rtdb.firebaseio.com",
+            projectId: "happyfamily-fb31f",
+            appId: "1:943253473972:web:3d857c8e50be337e5725e1"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // مراقبة وحذف الرسائل
+        db.ref("chats").on("value", snap => {
+            const monitor = document.getElementById("global-chat-monitor");
+            monitor.innerHTML = "";
+            snap.forEach(room => {
+                room.forEach(msgDoc => {
+                    const m = msgDoc.val();
+                    monitor.innerHTML += `
+                        <div class="chat-line">
+                            <span><b>${m.sender}:</b> ${m.text}</span>
+                            <button class="btn-del" onclick="deleteMsg('${room.key}', '${msgDoc.key}')">حذف 🗑️</button>
+                        </div>`;
+                });
+            });
+            monitor.scrollTop = monitor.scrollHeight;
+        });
+
+        function deleteMsg(room, msgId) {
+            if(confirm("هل تريد حذف هذه الرسالة؟")) {
+                db.ref("chats/"+room+"/"+msgId).remove();
+            }
+        }
+
+        // إدارة الرصيد (إضافة وسحب)
+        function modifyGold(type) {
+            const id = document.getElementById("target-id").value;
+            const amt = parseInt(document.getElementById("gold-amt").value);
+            if(!id || !amt) return alert("أدخل الـ ID والمبلغ");
+            
+            const change = (type === 'add') ? amt : -amt;
+            db.ref("users/" + id + "/coins").transaction(c => (c || 0) + change);
+            alert("تم تحديث الرصيد بنجاح");
+        }
+
+        // تصفير الحساب
+        function resetUser() {
+            const id = document.getElementById("target-id").value;
+            if(!id) return alert("اختر مستخدم أولاً");
+            if(confirm("سيتم تصفير الذهب والهدايا والمستوى.. هل أنت متأكد؟")) {
+                db.ref("users/" + id).update({ coins: 0, gifts: 0, lvl: 1 });
+                alert("تم تصفير الحساب بنجاح");
+            }
+        }
+
+        // تحديث جدول المستخدمين
+        db.ref("users").on("value", snap => {
+            const tbody = document.getElementById("users-table-body");
+            tbody.innerHTML = "";
+            snap.forEach(user => {
+                const u = user.val();
+                tbody.innerHTML += `
+                    <tr>
+                        <td><code>${user.key}</code></td>
+                        <td>${u.name || 'مستجد'}</td>
+                        <td style="color:var(--warning)"><b>${u.coins || 0} 💰</b></td>
+                        <td>${u.banned ? '❌ محظور' : '✅ نشط'}</td>
+                        <td><button class="btn-blue" style="padding:4px 8px;" onclick="document.getElementById('target-id').value='${user.key}'">اختيار</button></td>
+                    </tr>`;
+            });
+        });
+
+        function updateStatus(field, val) {
+            const id = document.getElementById("target-id").value;
+            if(!id) return alert("اختر مستخدم");
+            let d = {}; d[field] = val;
+            db.ref("users/" + id).update(d);
+            alert("تم بنجاح");
+        }
+    </script>
+</body>
+</html>
